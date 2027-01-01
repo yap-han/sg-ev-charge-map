@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" viewBox="0 0 1000 610" aria-label="Map of Singapore charger density"><g id="world">
+<path fill="#f9faf4" stroke="#bdd4ce" stroke-width="2" d="M-30 232L55 189 100 150 182 147 245 97 315 63 365 86 427 60 469 27 518 20 555 42 565 76 602 88 623 65 660 112 685 123 724 121 740 154 781 162 824 190 853 178 902 181 980 232 949 340 904 359 880 367 846 388 754 423 716 459 656 458 626 486 558 504 520 507 497 472 436 456 376 437 325 403 294 413 256 366 235 384 207 362 175 399 135 373 126 337 96 363 116 410 68 456 44 399 16 371 19 326 -12 307Z"/>
+<path fill="#f9faf4" d="M484 535L548 512 605 523 552 552 514 553Z M139 422L211 391 269 442 211 492 143 469Z M739 111L812 94 847 114 798 148Z"/>
+<path fill="#dfecdb" d="M362 205L417 152 490 148 527 216 493 279 430 274 387 249Z M104 188L207 128 313 99 273 214 151 220Z"/>
+<g fill="#668183" font-size="15" font-weight="600" letter-spacing="2"><text x="31" y="337">TUAS</text><text x="181" y="349">JURONG</text><text x="364" y="125">WOODLANDS</text><text x="422" y="201">CENTRAL</text><text x="411" y="230">CATCHMENT</text><text x="652" y="196">SENGKANG</text><text x="819" y="245">TAMPINES</text><text x="873" y="279">CHANGI</text><text x="362" y="375">QUEENSTOWN</text><text x="653" y="448">CBD</text><text x="434" y="553">SENTOSA</text></g>
+</g></svg>
