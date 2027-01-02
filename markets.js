@@ -7,7 +7,7 @@ const markets={
  MY:['Malaysia',[99.5,.7,119.6,7.5],'Kuala Lumpur','Partial sample · membership-only and unverified sites excluded.'],
  HK:['Hong Kong',[113.8,22.14,114.48,22.57],'Hong Kong','Very sparse sample · many sites lack plug quantities or ratings. Do not infer territory-wide gaps.'],
  US:['United States',[-125,24.2,-66.5,49.6],'New York','Partial sample · initial view shows the contiguous US. Counts include all listed regions. Many power ratings are missing.'],
- CN:['Mainland China',[73,17.5,135,54],'Beijing','Sparse public site sample · no connector or power estimates. Coverage depends on explicit public-access tags.']
+ CN:['Mainland China',[73,17.5,135,54],'Shenzhen (2022–23)','Sparse public site sample · no connector or power estimates. Coverage depends on explicit public-access tags.']
 };
 const ui=id=>document.getElementById(id),params=new URLSearchParams(location.search);
 const code=Object.hasOwn(markets,params.get('market'))?params.get('market'):'SG',urban=params.get('area')==='city';
@@ -16,6 +16,7 @@ for(const [id,[label]] of Object.entries(markets))ui('market').add(new Option(la
 ui('market').value=code;
 ui('area').options[1].textContent=city+' · 15 km radius';
 ui('area').value=urban?'city':'full';
+if(code==='CN')ui('area').options[0].textContent='Mainland sample';
 function navigate(){
  const url=new URL(location.href);
  url.searchParams.set('market',ui('market').value);url.searchParams.set('area',ui('area').value);
@@ -26,7 +27,8 @@ ui('market').onchange=ui('area').onchange=navigate;
 const get=async path=>{const r=await fetch(path);if(!r.ok)throw Error(path);return r.json()};
 async function start(){
  const config=window.atlasConfig;
- const data=code==='SG'?config.data:await get('data/markets/'+code+'.json');
+ const historic=urban&&code==='CN';
+ const data=code==='SG'?config.data:await get('data/markets/'+(historic?'Shenzhen':code)+'.json');
  const route=urban?await get('data/urban/'+code+'.json'):null;
  if(route&&route.date!==data.date)throw Error('Snapshot mismatch');
  config.market=code;config.urban=route;config.sites=code==='CN';
@@ -50,11 +52,16 @@ async function start(){
    if(code==='US')config.source+=' · AFDC / NREL, US DOE';
    if(code==='NO')config.source+=' · NOBIL by Enova, CC BY 4.0';
    if(code==='FR')config.source+=' · data.gouv.fr, Open Licence';
+   if(historic){
+     config.source='UrbanEV · Li et al. · study ends Feb 2023';config.sourceURL='https://github.com/IntelligentSystemsLab/UrbanEV';
+     ui('licence').textContent='CC0 1.0';ui('licence').href='https://creativecommons.org/publicdomain/zero/1.0/'
+   }
    ui('base').textContent='Map tiles loading';
  }
  if(config.sites){ui('type').options[0].textContent='All mapped sites';ui('type').disabled=ui('vehicle').disabled=true;ui('countLabel').textContent='Public sites'}
  else if(['ac','50','100'].includes(params.get('type')))ui('type').value=params.get('type');
- ui('scope').textContent=warning+(urban?' Both endpoints lie within 15 km of the centre. Road statistics use all listed plugs.':code==='SG'?'':' Select the city area for routed distances.');
+ ui('scope').textContent=historic?'Historical Shenzhen public sites, Sep 2022–Feb 2023. Separate dataset. Distances use modern roads and approximate pin positions. The coordinate reference is unverified.':warning+(urban?' Both endpoints lie within 15 km of the centre. Road statistics use all listed plugs.':code==='SG'?'':' Select the city area for routed distances.');
+ if(config.sites)ui('query').placeholder='Search site name or ID';
  document.title=config.name+' · Charge Atlas';
  const script=document.createElement('script');script.src='map.js?v=8';script.onerror=fail;document.body.append(script)
 }
@@ -66,7 +73,7 @@ compare.ontoggle=async()=>{
  try{
    for(const [c,name,n,count,mean,max] of await get('data/urban/summary.json')){
      const row=ui('comparison').insertRow(),link=document.createElement('a');
-     link.href='?market='+c+'&area=city';link.textContent=name;
+     link.href='?market='+c+'&area=city';link.textContent=c==='CN'?name+' (2022–23)':name;
      row.insertCell().append(link);
      for(const v of [n.toLocaleString(),count?.toLocaleString()||'—',mean==null?'—':(mean/1000).toFixed(2)+' km',max==null?'—':(max/1000).toFixed(2)+' km'])row.insertCell().textContent=v;
    }

@@ -3,9 +3,13 @@ from pathlib import Path
 import json,math
 rows=[]
 for c in 'SG NL FR NO MY HK US CN'.split():
+    if c=='CN':
+        mainland=json.loads(Path('data/markets/CN.json').read_text())
+        assert mainland['points'] and all(g==[['Site',0,1]] for x,y,n,g in mainland['points'])
+        print('CHECK mainland',len(mainland['points']))
     p=Path('data/urban',c+'.json')
     route=json.loads(p.read_text())
-    db=json.loads(Path('data/sg.js').read_text().split('=',1)[1].strip().rstrip(';')) if c=='SG' else json.loads(Path('data/markets',c+'.json').read_text())
+    db=json.loads(Path('data/sg.js').read_text().split('=',1)[1].strip().rstrip(';')) if c=='SG' else json.loads(Path('data/markets',('Shenzhen' if c=='CN' else c)+'.json').read_text())
     assert db['date']==route['date']
     pts=db['points']
     assert len(pts)==len(set((x,y) for x,y,*_ in pts))

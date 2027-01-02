@@ -21,13 +21,13 @@
 <section class="frame" aria-label="Interactive map">
 <div id="viewport" tabindex="0" role="region" aria-label="Map. Use the arrow keys to move, plus or minus to zoom, or search by name.">
 <div id="tiles"></div><canvas id="layer"></canvas></div>
-<div class="search"><input type="search" autocomplete="off" id="query" placeholder="Search location or postal code" aria-label="Search charging locations"><div id="results" hidden></div></div>
+<div class="search"><input type="search" autocomplete="off" id="query" placeholder="Search a mapped site" aria-label="Search charging locations"><div id="results" hidden></div></div>
 <div class="tools"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="reset" aria-label="Reset map" title="Reset map">⌂</button></div>
 <div id="popup" role="status" hidden><button id="close" aria-label="Close">×</button><strong id="pinName"></strong><div id="pinInfo"></div></div>
 <div class="credit"><span id="base">Schematic base</span> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></div></section>
 <div id="legend" aria-live="polite"></div>
 <details class="compare"><summary>Compare the eight city samples</summary>
-<p>Each study area covers a 15 km radius. Distances use all mapped plug types and reachable origins within that area. Missing sites can inflate gaps. The samples differ in coverage and cannot establish a national ranking.</p>
+<p>Each study area covers a 15 km radius. Drives use reachable origins and all mapped plugs or sites. Shenzhen uses a separate historical dataset. Missing sites can inflate gaps. The samples differ in coverage and cannot establish a national ranking.</p>
 <div class="scroll"><table><thead><tr><th>Study area</th><th>Sites</th><th>Routed</th><th>Mean drive</th><th>Max gap</th></tr></thead><tbody id="comparison"></tbody></table></div></details>
 <footer>Roads via <a href="https://project-osrm.org/">OSRM</a> · <a href="https://github.com/yap-han/sg-ev-charge-map#road-distance-and-fast-charging">Metric definitions</a> · Screened public locations · <span id="source"></span> · <a id="licence" href="https://datamall.lta.gov.sg/content/datamall/en/SingaporeOpenDataLicence.html">Singapore Open Data Licence v1.0</a></footer>
 </main><script src="data/sg.js"></script><script src="config.js"></script><script src="data/roads.js"></script><script src="markets.js?v=8"></script></body></html>
