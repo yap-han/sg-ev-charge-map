@@ -21,4 +21,20 @@ for(let i=0;i<window.atlasConfig.models.length;i++){
  if(mode==='100')assert.equal(sum(list),245);
  if(!i)console.log(mode,list.length,sum(list))
  }}
-console.log('Passed all vehicle and filter combinations.')
+require('../data/roads.js');
+assert.equal(window.roadMetrics.snapshot,window.chargeData.date);
+vm.runInContext(src.slice(src.indexOf('let routePoints'),src.indexOf('function metrics()')),context);
+for(const [name,s] of Object.entries(window.roadMetrics.stats)){
+ const [family,mode]=name.split('-'),[eligible]=context.aggregate(family==='all'?0:1,mode);
+ assert.equal(s.n,eligible.length);assert.equal(s.n,s.reachable);
+ assert(s.maximum>=s.mean&&s.p95<=s.maximum&&s.mean>0&&s.a!==s.b);
+ for(const i of [s.a,s.b])assert(eligible.some(p=>p.name===points[i][2]));
+ const pts=context.decodeRoute(s.line);
+ assert(pts.length>=2&&pts.every(p=>p.every(Number.isFinite)));
+ for(const [index,pt] of [[s.a,pts[0]],[s.b,pts.at(-1)]]){
+   const [lon,lat]=points[index];
+   const y=(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2;
+   assert(Math.hypot(pt[0]-(lon+180)/360,pt[1]-y)*40075000<Math.max(...s.snaps)+10)
+ }
+}
+console.log('Passed vehicle filters, road coverage and route endpoint checks.')

@@ -32,10 +32,27 @@ One marker represents one exact coordinate pair. Each distinct evCpId contribute
 
 Prefer the five most registered local battery-electric models, falling back to model-level annual sales. [LTA fleet statistics](https://www.lta.gov.sg/content/dam/ltagov/who_we_are/statistics_and_publications/statistics/pdf/MVP01-6_Cars_by_make.pdf) provide make totals. A complete model ranking was not verified. The five local examples are illustrative and unranked. They and the international reference assume Type 2 AC and CCS2 DC. The map can legitimately look identical across these vehicles. Charging filters use station ratings. They do not predict power accepted by a particular battery.
 
+## Road distance and fast charging
+
+Each eligible map pin counts once. For each pin, find the shortest outbound **driving distance among OSRM's preferred car routes** to other eligible pins. Average these distances for typical backup spacing. The largest is the maximum charging gap. Select the maximum to see its route. Neither statistic measures travel from homes or the distance between the two most distant stations. Changing the filter changes both origins and destinations.
+
+| Singapore filter | Mean | Maximum |
+| --- | ---: | ---: |
+| All | 0.41 km | 6.71 km |
+| Type 2 AC | 0.40 km | 6.71 km |
+| DC ≥50 kW | 1.39 km | 4.61 km |
+| DC ≥100 kW | 1.74 km | 7.40 km |
+
+Fast-charging penetration is the share of all vehicle-compatible public connectors rated **DC ≥50 kW**. The denominator includes AC and DC regardless of the display filter, so selecting fast chargers preserves the network baseline. The Singapore snapshot has 341 / 8,311 = 4.1%. This study uses 50 kW to match its first DC filter. At 400 V, 125 A delivers 50 kW and 50 A delivers 20 kW. Voltage alone cannot distinguish them. Actual power varies with battery limits, temperature and load sharing.
+
+The [2 January routing run](https://github.com/yap-han/sg-ev-charge-map/actions/runs/53264527295) used [OSRM](https://project-osrm.org/) with [Geofabrik](https://download.geofabrik.de/asia/malaysia-singapore-brunei.html) OpenStreetMap data. The script uses a conservative geographic lower bound between matched road points to skip distant candidates in Singapore. Only routed distances enter the statistics. All 1,835 pins had a reachable alternative. Two origins returned zero distance and two pins matched roads over 100 m away. These are included. Separate pins may share a car park or access road. Entrances, internal roads and one-way restrictions can affect results. No live traffic, waiting times or current occupancy are modelled.
+
+After rebuilding the station data, run Singapore road metrics from Actions. Review nearest.csv and copy data/roads.js from the artifact before testing and publishing. The routing script and its geographic bound, connector families and download extent need review for each new market.
+
 ## Deployment and extensions
 
 Use GitHub Pages, Deploy from a branch, main, root. No build service, keys, analytics or geolocation required. Standard online tiles load for the visible area. Opening index.html from disk uses the schematic outline. For larger traffic, provision a suitable map tile provider under its own usage terms.
 
 For the pinned snapshot, run `node tools/check.cjs`. To regenerate with Python 3, keep the input outside this repository and run `python tools/build_sg.py PATH_TO_BATCH`. Review the source date, access rules, totals and test expectations. Never upload private source records or API credentials.
 
-For a new geography, add an independently screened data module and local configuration. Each point has longitude, latitude, display label and groups of plug code, kW and count. Use local vehicle trims, public access evidence, dates and projection parameters. Compare city regions first with identical breakpoints and the international reference. Keep national comparisons separate with larger, labelled cells and an appropriate equal-area projection. Document incompatible local standards. No distance, SOC or range analysis runs on this page.
+For a new geography, add an independently screened data module and local configuration. Each point has longitude, latitude, display label and groups of plug code, kW and count. Use local vehicle trims, public access evidence, dates and projection parameters. Compare city regions first with identical breakpoints and the international reference. Keep national comparisons separate with larger, labelled cells and an appropriate equal-area projection. Document incompatible local standards.
