@@ -22,13 +22,9 @@ jobs:
               print('RESULT columns',first)
               c=collections.Counter()
               for row in csv.reader(lines,delimiter=';' if ';' in first else ','):
-                  if '2025' in row and any(k in row for k in ['75056','75101','75102','75103','75104','75105','75106','75107','75108','75109','75110','75111','75112','75113','75114','75115','75116','75117','75118','75119','75120','75']):
-                      if len(c)<3:print('RESULT sample',row)
-                      for k,v in enumerate(row):c[k,v]+=1
-                      try:
-                          for k,v in enumerate(row[:-1]):c['weighted'+str(k),v]+=float(row[-1].replace(',','.'))
-                      except:pass
-              for k in range(18):
-                  a=[(v,n) for (i,v),n in c.items() if i=='weighted'+str(k)]
-                  if a:print('RESULT Paris',k,sorted(a,key=lambda t:-t[1])[:10])
+                  if row[0]=='75056' or row[0].startswith('751') and len(row[0])==5:
+                      try:c[tuple(row[2:6])]+=float(row[-1].replace(',','.'))
+                      except ValueError:pass
+              for k,n in sorted(c.items()):
+                  if n:print('PARIS',k,n)
           fr()
