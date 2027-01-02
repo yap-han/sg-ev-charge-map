@@ -53,28 +53,52 @@ async function start(){
    }
    ui('base').textContent='Map tiles loading';
  }
- if(config.sites){ui('type').options[0].textContent='All mapped sites';ui('type').disabled=ui('vehicle').disabled=true;ui('countLabel').textContent='Public sites'}
+ if(config.sites){ui('type').options[0].textContent='All mapped sites';ui('type').disabled=ui('vehicle').disabled=true}
  else if(['ac','50','100'].includes(params.get('type')))ui('type').value=params.get('type');
  ui('scope').textContent=focus+' · '+warning;
  if(config.sites)ui('query').placeholder='Search site name or ID';
  document.title=city+' · Charge Atlas';
- const script=document.createElement('script');script.src='map.js?v=9';script.onerror=fail;document.body.append(script)
+ const script=document.createElement('script');script.src='map.js?v=10';script.onerror=fail;document.body.append(script)
 }
 function fail(){ui('scope').textContent='This city sample could not load. Reload or select another city.'}
+// Frozen counts in the same order for every 15 km sample: connectors, fast DC, unrated DC.
+const charging={"HK":[99,8,2],"MY":[252,62,0],"US":[2472,325,5],"FR":[1048,818,0],"NO":[193,96,0],"CN":[null,null,null],"SG":[6949,323,0],"NL":[17962,297,97]};
+// End-2025 BEVs / fleet, 2025 first BEVs / total, previous year-end BEVs / fleet.
+const registration={
+ SG:[[49110,659889],[23684,52678],[26225,657744]],
+ NO:[[120469,246809],[22625,23493],[132760,278950]],
+ HK:[[144655,635933],[37467,51035],[107762,630711]],
+ FR:[[38293,603164],[13299,104079],null],
+ MY:[null,[3580,29708],null]
+};
+function adoption(id){
+ const [fleet,recent,prev]=(registration[id]||[]).map(v=>v?100*v[0]/v[1]:null);
+ const pct=v=>v==null?'—':id==='FR'?'≤'+(Math.ceil(v*10)/10).toFixed(1)+'%':v.toFixed(1)+'%';
+ const delta=fleet==null||prev==null?null:fleet-prev;
+ return [pct(fleet),pct(recent),delta==null?'—':(delta>0?'+':'')+delta.toFixed(1)+' pp']
+}
+const figures=adoption(code);
+['fleet','newShare','change'].forEach((key,i)=>ui(key).textContent=figures[i]);
 start().catch(fail);
 async function comparison(){
  const rows=await get('data/urban/summary.json');
  const body=ui('comparison');
- for(const [id,[name,focus,note]] of Object.entries(cities)){
+ for(const [id,[name]] of Object.entries(cities)){
    const [,label,n,count,mean,max]=rows.find(r=>r[0]===id);
    if(label!==name)throw Error('Mismatched city');
    const row=body.insertRow(),link=document.createElement('a');
    if(id===code){row.className='active';link.setAttribute('aria-current','page')}
    link.href='?city='+id;link.textContent=name;
    const th=document.createElement('th');th.scope='row';th.append(link);row.append(th);
-   for(const v of [n.toLocaleString('en-SG'),count?.toLocaleString('en-SG')||'—',mean==null?'—':(mean/1000).toFixed(2)+' km',max==null?'—':(max/1000).toFixed(2)+' km'])row.insertCell().textContent=v;
-   const desc=row.insertCell(),strong=document.createElement('strong');
-   strong.textContent=focus;desc.append(strong,' · '+note)
+   const [total,fast,unknown]=charging[id];
+   const share=!total?'—':unknown?'≥'+(Math.floor(1000*fast/total)/10).toFixed(1)+'%':(100*fast/total).toFixed(1)+'%';
+   const km=v=>v==null?'—':(v/1000).toFixed(2)+' km';
+   const values=[km(max),km(mean),total?.toLocaleString('en-SG')??'—',n.toLocaleString('en-SG'),share,...adoption(id)];
+   values.forEach((v,i)=>{
+     const cell=row.insertCell();cell.textContent=v;
+     if(v==='—')cell.className='missing';
+     if(i<2)cell.title=count+' of '+n+' origins routed';
+   })
  }
 }
 comparison().catch(()=>{ui('caution').textContent='City comparison unavailable. Reload to try again.'});

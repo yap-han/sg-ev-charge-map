@@ -31,13 +31,10 @@
 
 .compare{padding:18px 20px}
 .compare p{max-width:none;line-height:1.5}
-.compare th:last-child,.compare td:last-child{text-align:left;white-space:normal;width:43%;min-width:255px}
 .compare tbody th,.compare tbody td{padding:13px 10px}
 .compare thead th{background:#f3f7f5;font-size:12px;color:#49615c}
 .compare tbody tr.active>*{background:#e3f5ed}
 .compare tbody tr.active th{box-shadow:inset 3px 0 #00735d}
-.compare tbody td:last-child{color:#4c625d;font-size:13px}
-.compare tbody strong{color:#193c35;font-weight:600}
 .compare tbody tr:hover>*{background:#edf6f1}
 .compare th:first-child{position:sticky;left:0;background:#fff}
 .compare a{text-underline-offset:3px}
@@ -46,3 +43,15 @@
  .compare{padding:12px}.compare th,.compare tbody th,.compare tbody td{font-size:12px;padding:10px 7px}
  .compare .scroll{max-width:100%}
 }
+
+.figures.adoption{background:#f0f8f5;margin-top:-6px}
+.adoption>div:first-child{border-left:0}
+.compare thead tr:first-child th[colspan]{text-align:center;font-size:13px;letter-spacing:.02em;background:#e2f2ed;color:#175448}
+.compare thead tr:first-child th:last-child{background:#e9eef9;color:#29466c}
+.compare thead tr+tr th{position:static;text-align:right;vertical-align:bottom;background:#f5f8f7}
+.compare thead tr+tr th:nth-child(n+5){background:#f5f7fc}
+.compare tbody td:nth-child(6),.compare thead tr+tr th:nth-child(5){border-left:1px solid #d4e1dc}
+.compare tr>th[scope=row],.compare th[rowspan]{position:sticky;left:0;z-index:1}
+.compare td.missing{color:#6c7c80}
+.compare table{min-width:830px}
+@media(max-width:790px){.compare table{min-width:725px}.compare thead th{font-size:11px}}

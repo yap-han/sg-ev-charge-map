@@ -2,6 +2,34 @@
 
 An interactive map of public EV charging locations and connector density. Search by site name or postal code. Switch between points, a smooth heatmap and their overlay. The map is a dated study of infrastructure, not a live charging or navigation service.
 
+## Vehicle adoption
+
+The adoption columns cover the reporting jurisdictions, which differ from the 15 km infrastructure circles. Treat them as context. **These data do not measure charger use or explain why drivers chose an EV.** A dash means that a comparable 2025 figure could not be verified. A zero would mean an observed zero.
+
+- BEV fleet share divides battery-electric passenger cars by the corresponding passenger-car fleet at the end of 2025. Hybrids and plug-in hybrids are excluded from BEV counts.
+- New BEV share divides electric first registrations by all passenger-car first registrations in calendar 2025. First registrations can include imported used cars, notably in Oslo. Reporting practices vary.
+- Fleet share change subtracts the end-2024 share from the end-2025 share in percentage points, before display rounding where counts are available.
+- Fast DC share is a supply measure included in the charging mix group. The table uses all supported city connectors. A ≥ sign gives a lower bound rounded down when DC ratings are missing. None of these figures are actual charging sessions.
+
+### Registry inputs
+
+| Reporting area | End 2024 BEVs / cars | End 2025 BEVs / cars | 2025 electric / all first registrations |
+|---|---:|---:|---:|
+| Singapore | 26,225 / 657,744 | 49,110 / 659,889 | 23,684 / 52,678 |
+| Oslo | 132,760 / 278,950 | 120,469 / 246,809 | 22,625 / 23,493 |
+| Hong Kong | 107,762 / 630,711 | 144,655 / 635,933 | 37,467 / 51,035 |
+| Paris | — | ≤ 38,293 / 603,164 | ≤ 13,299 / 104,079 |
+| Kuala Lumpur | — | — | 3,580 / 29,708 |
+
+- Singapore uses [LTA monthly vehicle statistics, Cars, Electric and Total](https://www.lta.gov.sg/content/dam/ltagov/who_we_are/statistics_and_publications/statistics/pdf/M09-Vehs_by_Fuel_Type.pdf) and [all new car registrations reported from LTA figures](https://www.businesstimes.com.sg/singapore/evs-made-record-45-new-car-registrations-singapore-2025). The separate adoption dashboard excludes tax-exempt vehicles and has a different denominator.
+- Oslo uses Statistics Norway via Bilstatistikken, [fleet](https://bilstatistikken.no/fylke/oslo) and [first registrations](https://bilstatistikken.no/nyregistreringer/oslo), CC BY 4.0. Registered vehicle locations can change with company fleet reporting.
+- Hong Kong uses [Transport Department December 2025 Table 4.1(a), private cars](https://www.td.gov.hk/filemanager/sc/content_5378/2512_c.pdf#page=67), registered rather than licensed vehicles.
+- Paris uses [SDES fleet figures for Paris](https://parcautofrance.fr/commune/paris-75056/) on 1 January 2025 and 2026. The latter is provisional. The [SDES first registration file](https://data.statistiques.developpement-durable.gouv.fr/dido/api/v1/datafiles/47354cb5-a501-446c-a4f7-1840d6e92f05/csv) uses IMMAT_2025 for passenger vehicles in Paris across both user classes. Both French series combine BEVs with hydrogen cars. The displayed percentages are upper bounds rounded upwards. A BEV-only annual change cannot be inferred.
+- Kuala Lumpur uses [JPJ, 2025 car registration transactions](https://data.gov.my/data-catalogue/registration_transactions_car). Filter W.P. Kuala Lumpur offices and motorcars, MPVs and jeeps, excluding pick-ups and window vans. Count electric fuel only. Excludes transactions recorded under Rakan Niaga. This is an office-based proxy and cannot identify all residents' registrations.
+- Amsterdam, New York and Shenzhen have no verified matching inputs in this release. Avoid combining commercial and passenger vehicles, changing the reference year, or treating Chinese new-energy vehicles as BEVs.
+
+The table in markets.js uses the counts of total, confirmed fast and unrated DC connectors from the published city bundles. Recompute them when the station data change. The automated browser checks compare all eight table cells per city against the default cards. The table stays fixed when the map is filtered.
+
 ## International data
 
 The site displays 15 km city samples only. Singapore and Amsterdam provide the most substantial comparison of screened official feeds. New York adds river crossings, Paris a fast-charger-heavy sample and Kuala Lumpur a regional contrast. Sparse Oslo and Hong Kong listings and historical Shenzhen data provide context only. Site counts do not measure source completeness. Use the city names in the always-visible table to switch views. Run python tools/cities.py after updating urban data to rebuild the compact files with remapped endpoints. The page loads one city bundle and a small shared table. The comparison table uses all supported plugs, independent of the map filters. These are **samples with unequal coverage**. A large distance can indicate missing records. Do not rank national readiness from these samples.

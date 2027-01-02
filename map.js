@@ -80,7 +80,8 @@ function metrics(){
    total+=n;if(!ac(plug)){if(kw>=50)fast+=n;else if(!kw)unknown+=n}
  }
  $('connectors').textContent=list.reduce((s,p)=>s+p.n,0).toLocaleString('en-SG');
- $('pinCount').textContent='Across '+list.length.toLocaleString('en-SG')+' locations';
+ $('sites').textContent=list.length.toLocaleString('en-SG');
+ $('pinCount').textContent='Matching plugs';
  $('penetration').textContent=total?(100*fast/total).toFixed(1)+'%':'—';
  $('fastNote').textContent=fast+' of '+total.toLocaleString('en-SG')+' · DC ≥50 kW, all types';
  if(unknown){
@@ -89,7 +90,7 @@ function metrics(){
  }
  if(cfg.sites){
    $('penetration').textContent='—';$('fastNote').textContent='Power unavailable';
-   $('connectors').textContent=list.length.toLocaleString();$('pinCount').textContent='Mapped locations only'
+   $('connectors').textContent='—';$('pinCount').textContent='Counts unavailable'
  }
  const road=window.roadMetrics, family=plugs.includes('CHAdeMO')?'all':'standard';
  stats=cfg.urban?(car===0||cfg.market==='SG'?cfg.urban.stats[kind]:null):cfg.market&&cfg.market!=='SG'?null:road?.snapshot===cfg.data.date?road.stats[family+'-'+kind]:null;

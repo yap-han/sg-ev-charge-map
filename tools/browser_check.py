@@ -17,7 +17,11 @@ try:
             page.wait_for_selector('#comparison tr:nth-child(8)')
             assert page.locator('details,summary,#area').count()==0
             assert page.locator('#comparison .active a').get_attribute('href')=='?city='+code
-            assert page.locator('#comparison .active td').nth(2).inner_text()==page.locator('#avg').inner_text()
+            assert page.locator('#comparison td').count()==64
+            values=page.locator('#comparison .active td').all_inner_texts()
+            assert values==[page.locator('#'+k).inner_text() for k in ['longest','avg','connectors','sites','penetration','fleet','newShare','change']],values
+            if code=='SG':assert values[5:]==['7.4%','45.0%','+3.5 pp'],values
+            if code=='CN':assert values[2]=='—' and values[3]=='856' and values[4:]==['—']*4
             print('UI',code,area,[page.locator('#'+k).inner_text() for k in ['connectors','avg','longest','penetration']],flush=True)
             if page.locator('#worst').is_enabled():
                 page.locator('#worst').click()
@@ -25,6 +29,7 @@ try:
                 page.locator('#reset').click()
             page.locator('[data-mode=both]').click()
             if code!='CN':page.select_option('#type','50')
+            assert page.locator('#comparison .active td').all_inner_texts()==values
             page.locator('[data-mode=points]').click()
             page.locator('[data-mode=heat]').click()
             assert not errors,errors
