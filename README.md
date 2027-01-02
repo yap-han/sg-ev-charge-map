@@ -1,6 +1,6 @@
 # Charge Atlas · Singapore
 
-An interactive map of public EV charging locations and connector density. Search by site name or postal code. Switch between points, a fixed grid and their overlay. The map is a dated study of infrastructure, not a live charging or navigation service.
+An interactive map of public EV charging locations and connector density. Search by site name or postal code. Switch between points, a smooth heatmap and their overlay. The map is a dated study of infrastructure, not a live charging or navigation service.
 
 ## Singapore snapshot
 
@@ -28,7 +28,11 @@ The source provides neither a definitive public-access field nor operating hours
 
 ## Counting and comparison
 
-One marker represents one exact coordinate pair. Each distinct evCpId contributes once to its cell. The grid uses a fixed local origin and approximately 1 km sides. Colours indicate 1–5, 6–15, 16–30, 31–60 and over 60 connectors per square kilometre. Empty cells are transparent. Zoom does not affect the bins.
+One marker represents one exact coordinate pair. Each distinct evCpId contributes one unit of weight. The heatmap estimates connectors per square kilometre using a Gaussian kernel centred on each location. Tap the heatmap to sample the density. Use Points or Both to inspect individual sites.
+
+The standard deviation is 320 m at city scale. This blends nearby sites while preserving neighbourhood variation. Contributions are truncated at four standard deviations per axis. The renderer adjusts for Web Mercator scale at each latitude and caches a padded viewport during pans. At country scale the width doubles in steps to maintain at least 1.5 screen pixels at the equator. The legend shows the active width. Colours follow the same stops across filters and markets, with red at 125 or more. The gradient uses a nonlinear scale to keep sparse areas visible.
+
+Compare areas at the same smoothing width. Colour can extend over water or across barriers. It represents nearby infrastructure density and does not establish road access or availability. Road metrics use the underlying locations independently.
 
 Prefer the five most registered local battery-electric models, falling back to model-level annual sales. [LTA fleet statistics](https://www.lta.gov.sg/content/dam/ltagov/who_we_are/statistics_and_publications/statistics/pdf/MVP01-6_Cars_by_make.pdf) provide make totals. A complete model ranking was not verified. The five local examples are illustrative and unranked. They and the international reference assume Type 2 AC and CCS2 DC. The map can legitimately look identical across these vehicles. Charging filters use station ratings. They do not predict power accepted by a particular battery.
 
@@ -55,4 +59,4 @@ Use GitHub Pages, Deploy from a branch, main, root. No build service, keys, anal
 
 For the pinned snapshot, run `node tools/check.cjs`. To regenerate with Python 3, keep the input outside this repository and run `python tools/build_sg.py PATH_TO_BATCH`. Review the source date, access rules, totals and test expectations. Never upload private source records or API credentials.
 
-For a new geography, add an independently screened data module and local configuration. Each point has longitude, latitude, display label and groups of plug code, kW and count. Use local vehicle trims, public access evidence, dates and projection parameters. Compare city regions first with identical breakpoints and the international reference. Keep national comparisons separate with larger, labelled cells and an appropriate equal-area projection. Document incompatible local standards.
+For a new geography, add an independently screened data module and local configuration. Each point has longitude, latitude, display label and groups of plug code, kW and count. Use local vehicle trims, public access evidence, dates and projection parameters. Compare city regions first with identical breakpoints and the international reference. For very large national datasets, precompute density tiles with overlap at the edges using the same weights and widths. The current browser still loads all pins. Document incompatible local standards.

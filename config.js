@@ -1,6 +1,6 @@
 window.atlasConfig = {
   name: 'Singapore', data: window.chargeData, bounds:[103.603,1.214,104.022,1.486],
-  gridOrigin:[103.60,1.20], gridKm:1, breaks:[5,15,30,60],
+  densityKm:0.32,
   models:[
     ['All public connectors',['T2','CCS2','CHAdeMO']],
     ['International reference',['T2','CCS2']],

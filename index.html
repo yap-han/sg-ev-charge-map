@@ -1,14 +1,14 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Singapore · Public EV charging map</title><meta name="description" content="Explore Singapore’s public EV charging locations and connector density by vehicle and charging speed.">
-<link rel="stylesheet" href="style.css?v=2"></head>
+<link rel="stylesheet" href="style.css?v=3"></head>
 <body><main>
 <header><div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="10" fill="#006e58"/><path d="M18 4 8 18h7l-1 10 10-15h-7z" fill="#d7ff8e"/></svg>Charge Atlas</div><div class="stamp"><span id="place">Singapore</span><time id="date"></time></div></header>
 <div class="title"><h1>Public EV charging in Singapore</h1><p>Compare connector density and the drive from each location to its nearest alternative.</p></div>
 <section class="controls" aria-label="Map controls">
 <label>Vehicle<select id="vehicle"></select></label>
 <label>Charging type<select id="type"><option value="all">All compatible</option><option value="ac">AC only</option><option value="50">DC ≥ 50 kW</option><option value="100">DC ≥ 100 kW</option></select></label>
-<div><div class="caption">Map view</div><div class="segments" aria-label="Map view"><button data-mode="points" aria-pressed="true">Points</button><button data-mode="heat" aria-pressed="false">Heatmap</button><button data-mode="both" aria-pressed="false">Both</button></div></div>
+<div><div class="caption">Map view</div><div class="segments" aria-label="Map view"><button data-mode="points" aria-pressed="false">Points</button><button data-mode="heat" aria-pressed="true">Heatmap</button><button data-mode="both" aria-pressed="false">Both</button></div></div>
 </section>
 <section class="figures" aria-label="Charging network statistics" aria-live="polite">
 <button id="worst" disabled><span>Maximum charging gap</span><strong id="longest">—</strong><small id="seeRoute">Nearest alternative</small></button>
@@ -25,4 +25,4 @@
 <div class="credit"><span id="base">Schematic base</span> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></div></section>
 <div id="legend" aria-live="polite"></div>
 <footer>Roads via <a href="https://project-osrm.org/">OSRM</a> · <a href="https://github.com/yap-han/sg-ev-charge-map#road-distance-and-fast-charging">Metric definitions</a> · Screened public locations · <span id="source"></span> · <a href="https://datamall.lta.gov.sg/content/datamall/en/SingaporeOpenDataLicence.html">Singapore Open Data Licence v1.0</a></footer>
-</main><script src="data/sg.js"></script><script src="config.js"></script><script src="data/roads.js"></script><script src="map.js?v=2"></script></body></html>
+</main><script src="data/sg.js"></script><script src="config.js"></script><script src="data/roads.js"></script><script src="map.js?v=3"></script></body></html>

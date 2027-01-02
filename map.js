@@ -1,21 +1,63 @@
 'use strict';
 const cfg=window.atlasConfig, $=id=>document.getElementById(id), map=$('viewport'),layer=$('layer'),ctx=layer.getContext('2d');
-const palette=['#bcebd3','#6cd0b4','#1dab98','#146e84','#3b3174'], heat=n=>palette[cfg.breaks.filter(k=>n>k).length];
+// Gaussian kernel density in connectors/km². Mercator scale varies with latitude.
+const stops=[
+ [0,53,54,231,0],[2,51,57,242,145],[8,25,125,255,185],
+ [20,0,220,241,195],[40,12,222,119,203],[65,247,239,50,213],
+ [90,255,144,24,220],[125,239,44,35,232]
+];
+function colour(n){
+ let i=1;
+ while(i<stops.length-1 && n>stops[i][0])i++;
+ const a=stops[i-1],b=stops[i],t=Math.min(1,(n-a[0])/(b[0]-a[0]));
+ return a.slice(1).map((v,j)=>Math.round(v+t*(b[j+1]-v)))
+}
+const ramp=Array.from({length:2501},(_,i)=>colour(i/20));
+function bandwidth(scale){
+ let km=cfg.densityKm;
+ while(km*scale/40075<1.5)km*=2;
+ return km
+}
+function kernel(lat,scale,km){
+ return km*scale/(40075*Math.cos(lat*Math.PI/180))
+}
+function field(points,project,scale,km,width,height,step){
+ const values=new Float32Array(width*height),norm=1/(2*Math.PI*km*km);
+ for(const p of points){
+   const [px,py]=project(p.pt),x=px/step-.5,y=py/step-.5;
+   const s=kernel(p.lat,scale,km)/step,r=4*s;
+   if(x+r<0||x-r>=width||y+r<0||y-r>=height)continue;
+   const a=Math.max(0,Math.ceil(x-r)),b=Math.min(width-1,Math.floor(x+r));
+   const c=Math.max(0,Math.ceil(y-r)),d=Math.min(height-1,Math.floor(y+r));
+   const f=-.5/(s*s),xs=[];
+   for(let i=a;i<=b;i++)xs.push(p.n*norm*Math.exp(f*(i-x)**2));
+   for(let j=c;j<=d;j++){
+     const v=Math.exp(f*(j-y)**2),row=j*width;
+     for(let i=a;i<=b;i++)values[row+i]+=xs[i-a]*v
+   }
+ }
+ return values
+}
+function sample(pt,points,km){
+ let n=0;
+ for(const p of points){
+   const s=kernel(p.lat,1,km),dx=(pt[0]-p.pt[0])/s,dy=(pt[1]-p.pt[1])/s;
+   if(Math.abs(dx)<=4&&Math.abs(dy)<=4)n+=p.n*Math.exp(-.5*(dx*dx+dy*dy))
+ }
+ return n/(2*Math.PI*km*km)
+}
 const xy=([lon,lat])=>[(lon+180)/360,(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2];
 const siteSet=cfg.data.points.map(([lon,lat,name,groups])=>({lon,lat,name,groups,pt:xy([lon,lat])}));
-const [x0,y0]=cfg.gridOrigin, dx=cfg.gridKm/(111.32*Math.cos(y0*Math.PI/180)),dy=cfg.gridKm/110.574;
 function aggregate(index,type){
- const accepted=cfg.models[index][1],list=[],cells=new Map();
+ const accepted=cfg.models[index][1],list=[];
  for(const p of siteSet){
    const groups=p.groups.filter(([plug,power])=>accepted.includes(plug)&&(type==='all'||(type==='ac'?plug==='T2':plug!=='T2'&&power>=Number(type))));
    const n=groups.reduce((a,r)=>a+r[2],0);if(!n)continue;
-   const a=Math.floor((p.lon-x0)/dx),b=Math.floor((p.lat-y0)/dy),k=a+','+b;
-   const cell=cells.get(k)||{n:0,count:0,nw:xy([x0+a*dx,y0+(b+1)*dy]),se:xy([x0+(a+1)*dx,y0+b*dy])};
-   cell.n+=n;cell.count++;cells.set(k,cell);list.push({...p,groups,n})
+   list.push({...p,groups,n})
  }
- return [list,Array.from(cells.values())]
+ return list
 }
-let mode='points',list=[],bins=[],center,zoom,minimum,w,h,selected=null,frame=0,timer,tiles=new Map(),hasBase=false;
+let mode='heat',list=[],center,zoom,minimum,w,h,selected=null,frame=0,timer,tiles=new Map(),hasBase=false;
 const offline=new Image();offline.onload=()=>schedule();if(cfg.offline)offline.src=cfg.offline;
 let routePoints=[], stats;
 const km=m=>(m/1000).toFixed(2)+' km';
@@ -106,39 +148,77 @@ function loadTiles(){
 }
 function schedule(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;for(const t of tiles.values())place(t,t.s);paint()});clearTimeout(timer);timer=setTimeout(loadTiles,160)}
 function rect(b){let [x,y]=screen(b.nw),[r,d]=screen(b.se);return [x,y,r-x,d-y]}
+let cache;
+function drawHeat(){
+ const scale=world(),km=bandwidth(scale),pad=96;
+ const label=$('smoothing'),value=km<1?Math.round(km*1000)+' m':+km.toFixed(2)+' km';
+ if(label&&label.textContent!==value+' smoothing')label.textContent=value+' smoothing';
+ let offset=cache&&screen(cache.origin);
+ if(!cache||cache.points!==list||cache.scale!==scale||cache.w!==w||cache.h!==h||
+    Math.abs(offset[0]-w/2)>pad||Math.abs(offset[1]-h/2)>pad){
+   const step=Math.max(1,Math.min(2,km*scale/40075/3),km*scale/40075/24);
+   const cols=Math.ceil((w+2*pad)/step),rows=Math.ceil((h+2*pad)/step);
+   const values=field(list,pt=>{const [x,y]=screen(pt);return [x+pad,y+pad]},scale,km,cols,rows,step);
+   const canvas=document.createElement('canvas');canvas.width=cols;canvas.height=rows;
+   const context=canvas.getContext('2d'),im=context.createImageData(cols,rows);
+   for(let i=0;i<values.length;i++){
+     if(values[i]>.024)im.data.set(ramp[Math.min(2500,Math.round(20*values[i]))],i*4)
+   }
+   context.putImageData(im,0,0);
+   cache={canvas,scale,step,w,h,points:list,origin:center.slice()};
+   offset=[w/2,h/2]
+ }
+ const {canvas,step}=cache;
+ ctx.save();ctx.globalAlpha=mode==='both'?.78:1;ctx.imageSmoothingEnabled=true;
+ ctx.drawImage(canvas,offset[0]-w/2-pad,offset[1]-h/2-pad,canvas.width*step,canvas.height*step);
+ ctx.restore()
+}
 function paint(){
  ctx.clearRect(0,0,w,h);
  if(!hasBase&&offline.naturalWidth){let [l,b,r,t]=cfg.offlineBounds;ctx.drawImage(offline,...rect({nw:xy([l,t]),se:xy([r,b])}))}
- if(mode!=='points'){ctx.globalAlpha=.79;for(const c of bins){ctx.fillStyle=heat(c.n/(cfg.gridKm**2));ctx.fillRect(...rect(c))}ctx.globalAlpha=1}
+ if(mode!=='points')drawHeat();
  if(mode!=='heat'){
  const radius=Math.min(6,Math.max(2.1,world()*.000005))*(mode==='both'?.8:1);
  ctx.fillStyle=mode==='both'?'#0e2939':'#006751';ctx.strokeStyle='#ffffff';ctx.lineWidth=.8;
  for(const p of list){const [x,y]=screen(p.pt);if(x<-8||x>w+8||y<-8||y>h+8)continue;ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();ctx.stroke()}
  }
  drawGap();
- if(selected){ctx.strokeStyle='#d33b15';ctx.lineWidth=3;if(selected.pt){ctx.beginPath();ctx.arc(...screen(selected.pt),10,0,2*Math.PI);ctx.stroke()}else ctx.strokeRect(...rect(selected))}
+ if(selected){if(!selected.groups)$('pinInfo').textContent=densityLabel(selected.pt);ctx.strokeStyle='#d33b15';ctx.lineWidth=3;ctx.beginPath();ctx.arc(...screen(selected.pt),10,0,2*Math.PI);ctx.stroke()}
 }
 function closeInfo(){clearRoute();selected=null;$('popup').hidden=true;paint()}
 function show(p){
  clearRoute();
  selected=p;if(!p)return closeInfo();
- $('popup').hidden=false;$('pinName').textContent=p.name||p.n+' connectors in this cell';
- $('pinInfo').textContent=p.pt?p.groups.map(([plug,power,n])=>n+' × '+power+' kW '+(plug==='T2'?'Type 2':plug)).join('  ·  '):p.count+' locations · '+cfg.gridKm+' km × '+cfg.gridKm+' km';paint()
+ $('popup').hidden=false;$('pinName').textContent=p.name||'Estimated connector density';
+ $('pinInfo').textContent=p.groups?p.groups.map(([plug,power,n])=>n+' × '+power+' kW '+(plug==='T2'?'Type 2':plug)).join('  ·  '):densityLabel(p.pt);paint()
+}
+function densityLabel(pt){
+ const km=bandwidth(world()),v=sample(pt,list,km);
+ return (v>0&&v<.1?'<0.1':v.toFixed(1))+' connectors/km² · '+km+' km smoothing'
 }
 function pick(x,y){
  let winner=null,dist=13;
  if(mode!=='heat')for(const p of list){const [a,b]=screen(p.pt),d=Math.hypot(x-a,y-b);if(d<dist){dist=d;winner=p}}
- if(!winner&&mode!=='points')winner=bins.find(c=>{let [a,b,m,n]=rect(c);return x>=a&&y>=b&&x<a+m&&y<b+n});
+ if(!winner&&mode!=='points')winner={pt:[center[0]+(x-w/2)/world(),center[1]+(y-h/2)/world()]};
  show(winner)
 }
 function refresh(){
- [list,bins]=aggregate(+$('vehicle').value,$('type').value);
+ list=aggregate(+$('vehicle').value,$('type').value);
  metrics();$('query').value='';$('results').hidden=true;closeInfo();
  document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
  const key=$('legend');key.replaceChildren();
  function item(color,name,dot=false){const span=document.createElement('span'),icon=document.createElement('i');icon.style.background=color;if(dot)icon.className='pin';span.append(icon,document.createTextNode(name));key.append(span)}
  if(mode!=='heat')item(mode==='both'?'#0e2939':'#006751','Charging location',true);
- if(mode!=='points'){key.append('Connectors per km²');palette.forEach((c,i)=>item(c,i===4?'61+':((cfg.breaks[i-1]||0)+1)+'–'+cfg.breaks[i]))}
+ if(mode!=='points'){
+   key.append('Estimated connectors/km²');
+   const scale=document.createElement('div'),note=document.createElement('span');
+   scale.className='densityScale';
+   scale.style.background='linear-gradient(to right,'+stops.map(([,r,g,b,a])=>'rgba('+[r,g,b,Math.max(.12,a/255)].join(',')+')').join(',')+')';
+   for(const [n] of stops){
+     const tick=document.createElement('span');tick.textContent=n===125?'125+':n;scale.append(tick)
+   }
+   note.id='smoothing';key.append(scale,note);schedule()
+ }
  if(!list.length)key.append('No matches. Try another charging type.')
 }
 const pointer=new Map();let origin,travelled=false;

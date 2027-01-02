@@ -13,8 +13,9 @@ for(const p of points){
 }
 for(let i=0;i<window.atlasConfig.models.length;i++){
  for(const mode of ['all','ac','50','100']){
- const [list,bins]=context.aggregate(i,mode),sum=l=>l.reduce((s,r)=>s+r.n,0);
- assert.equal(sum(list),sum(bins));
+ const list=context.aggregate(i,mode),sum=l=>l.reduce((s,r)=>s+r.n,0);
+ const peak=context.sample(list[0].pt,list,.32);
+ assert(peak>=list[0].n/(2*Math.PI*.32**2)-1e-6);
  if(mode==='all'&&!i)assert.equal(sum(list),8311);
  if(mode==='ac')assert.equal(sum(list),7956);
  if(mode==='50')assert.equal(sum(list),341);
@@ -25,7 +26,7 @@ require('../data/roads.js');
 assert.equal(window.roadMetrics.snapshot,window.chargeData.date);
 vm.runInContext(src.slice(src.indexOf('let routePoints'),src.indexOf('function metrics()')),context);
 for(const [name,s] of Object.entries(window.roadMetrics.stats)){
- const [family,mode]=name.split('-'),[eligible]=context.aggregate(family==='all'?0:1,mode);
+ const [family,mode]=name.split('-'),eligible=context.aggregate(family==='all'?0:1,mode);
  assert.equal(s.n,eligible.length);assert.equal(s.n,s.reachable);
  assert(s.maximum>=s.mean&&s.p95<=s.maximum&&s.mean>0&&s.a!==s.b);
  for(const i of [s.a,s.b])assert(eligible.some(p=>p.name===points[i][2]));
@@ -38,3 +39,11 @@ for(const [name,s] of Object.entries(window.roadMetrics.stats)){
  }
 }
 console.log('Passed vehicle filters, road coverage and route endpoint checks.')
+
+const one=[{pt:[0,0],n:4,lat:0}],scale=400750,km=.32;
+const pixels=context.field(one,()=>[20.5,20.5],scale,km,41,41,1);
+assert(Math.abs(pixels.reduce((a,b)=>a+b,0)/100-4)<.001);
+assert(Math.abs(pixels[840]-context.sample([0,0],one,km))<.00001);
+assert(Math.abs(context.kernel(60,scale,km)-2*context.kernel(0,scale,km))<1e-8);
+assert(context.bandwidth(5000)>km);
+console.log('Passed heatmap weight, centre, latitude and scale checks.');

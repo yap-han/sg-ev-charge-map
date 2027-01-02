@@ -11,3 +11,8 @@
 #worst[aria-pressed=true]{background:#ecf8f3;color:#004534}
 .frame{height:clamp(415px,calc(100svh - 470px),800px)}
 @media(max-width:890px){.figures{grid-template-columns:1fr 1fr;padding:0}.figures>div,.figures button{padding:10px 12px}.figures>div:nth-child(3){border-left:0}.figures>div:nth-child(n+3){border-top:1px solid #dce7e1}.figures span{font-size:12px}.figures small{font-size:11px}.frame{height:55svh;min-height:350px}}
+
+#legend .densityScale{display:flex;justify-content:space-between;height:10px;flex:0 1 300px;max-width:100%;border-radius:8px;margin:5px 8px 21px;font-size:11px;font-variant-numeric:tabular-nums}
+#legend .densityScale span{width:0;justify-content:center;transform:translateY(15px)}
+#smoothing{color:#526e68;font-size:12px}
+@media(max-width:560px){#legend .densityScale{order:3;flex-basis:100%}}
