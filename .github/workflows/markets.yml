@@ -1,0 +1,30 @@
+name: Check international station coverage
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/markets.yml']
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Check public snapshots
+        run: |
+          curl --max-time 60 -fsSL https://opendata.ndw.nu/charging_point_locations_ocpi.json.gz -o nl.gz && gzip -dc nl.gz | head -c 1100 || true
+          echo
+          git clone -q --depth=1 https://github.com/openchargemap/ocm-export.git ocm
+          git -C ocm log -1 --format="%H %cs"
+          python3 - <<'PY'
+          from pathlib import Path
+          from collections import Counter
+          import json
+          for c in 'NL FR US NO MY HK CN'.split():
+            by=Counter()
+            for file in Path('ocm/data',c).glob('*.json'):
+              p=json.loads(file.read_text(encoding='utf-8-sig'))
+              by[p.get('DataProviderID'),p.get('UsageTypeID'),p.get('StatusTypeID')]+=1
+            print('COUNTS',c,sum(by.values()),by.most_common(12))
+          PY
