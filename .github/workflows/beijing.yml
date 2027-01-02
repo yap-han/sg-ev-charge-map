@@ -1,0 +1,68 @@
+name: Beijing road validation
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/beijing.yml']
+    branches: [main]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  roads:
+    runs-on: ubuntu-latest
+    timeout-minutes: 24
+    strategy:
+      fail-fast: false
+      matrix:
+        code: [CN]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Build a regional driving graph and measure backup distances
+        env:
+          CODE: ${{ matrix.code }}
+        run: |
+          set -euo pipefail
+          case "$CODE" in
+            NL) file=europe/netherlands/noord-holland; box=4.50,52.08,5.28,52.65 ;;
+            NO) file=europe/norway; box=10.14,59.55,11.36,60.24 ;;
+            FR) file=europe/france/ile-de-france; box=1.93,48.55,2.78,49.17 ;;
+            MY) file=asia/malaysia-singapore-brunei; box=101.35,2.81,102.04,3.47 ;;
+            US) file=north-america/us/new-york; box=-74.39,40.45,-73.57,41.06 ;;
+            CN) file=asia/china/beijing; box=115.94,39.55,116.86,40.26 ;;
+            HK) file=asia/china/hong-kong; box=113.8,22.12,114.48,22.57 ;;
+            SG) file=asia/malaysia-singapore-brunei; box=103.56,1.18,104.10,1.50 ;;
+          esac
+
+          curl -fsSL --retry 4 --retry-all-errors --connect-timeout 12 https://download.geofabrik.de/$file-latest.osm.pbf -o region.pbf
+          sudo apt-get update -qq
+          sudo apt-get install -y osmium-tool
+          pip install -q scipy
+          pip install -q osmium shapely
+          curl -fsSL --retry 3 --retry-all-errors https://download.geofabrik.de/index-v1.json -o regions.json
+          osmium tags-filter region.pbf nw/amenity=charging_station -o stations.osm.pbf
+          python3 tools/markets.py CN
+          mkdir graph
+          osmium extract -b "$box" region.pbf -o graph/city.osm.pbf
+          if [ "$CODE" = US ];then
+            curl -fsSL --retry 4 --retry-all-errors --connect-timeout 12 https://download.geofabrik.de/north-america/us/new-jersey-latest.osm.pbf -o nj.pbf
+            osmium extract -b "$box" nj.pbf -o nj-region.pbf
+            osmium merge graph/city.osm.pbf nj-region.pbf -o both.pbf
+            cp both.pbf graph/city.osm.pbf
+          fi
+          image=ghcr.io/project-osrm/osrm-backend:latest
+          for cmd in "osrm-extract -p /opt/car.lua /data/city.osm.pbf" "osrm-partition /data/city.osrm" "osrm-customize /data/city.osrm";do
+            docker run --rm -v "$PWD/graph:/data" "$image" $cmd
+          done
+          docker run -d -p 127.0.0.1:5000:5000 -v "$PWD/graph:/data:ro" "$image" osrm-routed --algorithm mld /data/city.osrm
+          sleep 6
+          python3 tools/urban.py "$CODE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: beijing-stations
+          path: out/CN.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: route-${{ matrix.code }}
+          path: routes/*.json
