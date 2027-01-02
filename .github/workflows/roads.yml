@@ -18,7 +18,12 @@ jobs:
         run: |
           set -euo pipefail
           mkdir roads
-          curl --retry 2 -fsSL https://download.bbbike.org/osm/bbbike/Singapore/Singapore.osm.pbf -o roads/sg.osm.pbf
+          if ! curl --connect-timeout 7 --max-time 60 -fsSL https://download.bbbike.org/osm/bbbike/Singapore/Singapore.osm.pbf -o roads/sg.osm.pbf; then
+            curl --connect-timeout 15 --retry 2 -fsSL https://download.geofabrik.de/asia/malaysia-singapore-brunei-latest.osm.pbf -o region.osm.pbf
+            sudo apt-get update -qq
+            sudo apt-get install -y osmium-tool
+            osmium extract --overwrite -b 103.56,1.18,104.10,1.50 region.osm.pbf -o roads/sg.osm.pbf
+          fi
           sha256sum roads/sg.osm.pbf
           image=ghcr.io/project-osrm/osrm-backend:latest
           docker pull "$image"
@@ -35,3 +40,4 @@ jobs:
           path: |
             data/roads.js
             nearest.csv
+
