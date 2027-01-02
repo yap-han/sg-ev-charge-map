@@ -1,4 +1,4 @@
-name: Check international station coverage
+name: Build international snapshots
 on:
   workflow_dispatch:
   push:
@@ -7,24 +7,37 @@ on:
 permissions:
   contents: read
 jobs:
-  coverage:
+  data:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        feed: [OCM, NL, CN]
     steps:
-      - name: Check public snapshots
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - if: matrix.feed == 'OCM'
         run: |
-          curl --max-time 60 -fsSL https://opendata.ndw.nu/charging_point_locations_ocpi.json.gz -o nl.gz && gzip -dc nl.gz | head -c 1100 || true
-          echo
           git clone -q --depth=1 https://github.com/openchargemap/ocm-export.git ocm
           git -C ocm log -1 --format="%H %cs"
-          python3 - <<'PY'
-          from pathlib import Path
-          from collections import Counter
-          import json
-          for c in 'NL FR US NO MY HK CN'.split():
-            by=Counter()
-            for file in Path('ocm/data',c).glob('*.json'):
-              p=json.loads(file.read_text(encoding='utf-8-sig'))
-              by[p.get('DataProviderID'),p.get('UsageTypeID'),p.get('StatusTypeID')]+=1
-            print('COUNTS',c,sum(by.values()),by.most_common(12))
-          PY
+          python3 tools/markets.py "$(git -C ocm log -1 --format=%cs)"
+      - if: matrix.feed == 'NL'
+        run: |
+          curl -fsSL --retry 2 https://opendata.ndw.nu/charging_point_locations_ocpi.json.gz -o nl.gz
+          python3 tools/markets.py NL
+      - if: matrix.feed == 'CN'
+        run: |
+          curl -fsSL --retry 2 https://download.geofabrik.de/index-v1.json -o regions.json
+          python3 -c "import json;print([f['properties']['id'] for f in json.load(open('regions.json'))['features'] if f['properties'].get('parent')=='china'])"
+          curl -fsSL --retry 2 https://download.geofabrik.de/asia/china-latest.osm.pbf -o china.osm.pbf
+          sudo apt-get update -qq
+          sudo apt-get install -y osmium-tool
+          osmium tags-filter china.osm.pbf nw/amenity=charging_station -o stations.osm.pbf
+          pip install -q osmium shapely
+          python3 tools/markets.py CN
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stations-${{ matrix.feed }}
+          path: out/*.json
