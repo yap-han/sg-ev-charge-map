@@ -1,0 +1,31 @@
+name: Check fleet and registration sources
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/registrations.yml']
+permissions:
+  contents: read
+jobs:
+  sources:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          pip install -q requests
+          python3 - <<'PY'
+          import requests,concurrent.futures,csv,collections
+          def check(key,url):
+              try:
+                  r=requests.get(url,timeout=40)
+                  r.raise_for_status()
+                  if key=='MY':
+                      rows=csv.DictReader(r.content.decode('utf-8-sig').splitlines())
+                      print('RESULT',key,collections.Counter((p['type'],p['fuel']) for p in rows if p['state']=='W.P. Kuala Lumpur'))
+                  elif key=='FR':
+                      for p in r.json()['resources']:print('RESULT',key,p['title'],p['url'])
+                  elif key=='NL':
+                      print('RESULT',key,str(r.json()['value'])[:1700])
+                  else:print('RESULT',key,r.text[:250])
+              except Exception as e:print('FAILED',key,e)
+          urls={'NL':"https://opendata.cbs.nl/ODataApi/odata/85237NED/TypedDataSet?$filter=RegioS%20eq%20'GM0363'%20and%20Perioden%20eq%20'2026JJ00'","FR":"https://www.data.gouv.fr/api/1/datasets/immatriculations-de-vehicules-routiers/","MY":"https://storage.data.gov.my/transportation/cars_2025.csv"}
+          with concurrent.futures.ThreadPoolExecutor(4) as pool:list(pool.map(check,urls,urls.values()))
+          PY
