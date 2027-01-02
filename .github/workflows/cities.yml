@@ -1,0 +1,40 @@
+name: Prepare city-only map bundles
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tools/cities.py', '.github/workflows/cities.yml']
+permissions:
+  contents: read
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: python3 tools/cities.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cities
+          path: data/cities/*.json
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: sample
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: cities
+          path: data/cities
+      - run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- data/cities/*.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Publish city-only point and road data"
+          git push origin HEAD:main
