@@ -1,0 +1,42 @@
+name: Validate public export bundles
+on:
+  push:
+    paths: ['.github/workflows/bundle.yml']
+    branches: [main]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        code: [OCM, NL, CN]
+    steps:
+      - if: matrix.code == 'CN'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in {1..35};do
+            if [ "$(gh run view 53268403439 -R "$GITHUB_REPOSITORY" --json status --jq .status)" = completed ];then break;fi
+            sleep 10
+          done
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 53268403439
+          github-token: ${{ github.token }}
+          name: stations-${{ matrix.code }}
+          path: stations
+      - name: Verify and export compressed public JSON
+        run: |
+          python3 - <<'PY'
+          import json,gzip,base64,hashlib,pathlib
+          for f in pathlib.Path("stations").glob("*.json"):
+            raw=f.read_bytes()
+            p=json.loads(raw)['points']
+            assert all(len(x)==4 and -180<x[0]<180 and -85<x[1]<85 and len(x[-1]) for x in p)
+            s=base64.b64encode(gzip.compress(raw,compresslevel=6,mtime=0)).decode()
+            print('BUNDLE',f.stem,len(p),len(s),hashlib.sha256(raw).hexdigest())
+            for i in range(0,len(s),6000):print('PART',f.stem,i,s[i:i+6000])
+          PY
