@@ -1,0 +1,19 @@
+name: Check city map
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['index.html','markets.js','map.js','style.css','tools/browser_check.py','.github/workflows/check-cities.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: |
+          pip install -q playwright
+          node tools/check.cjs
+          python3 tools/browser_check.py

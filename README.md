@@ -4,7 +4,7 @@ An interactive map of public EV charging locations and connector density. Search
 
 ## International data
 
-Select a market, then the full dataset or a 15 km city sample. The comparison table uses all supported plugs, independent of the map filters. These are **samples with unequal coverage**. A large distance can indicate missing records. Do not rank national readiness from these samples.
+The site displays 15 km city samples only. Singapore and Amsterdam provide the most substantial comparison of screened official feeds. New York adds river crossings, Paris a fast-charger-heavy sample and Kuala Lumpur a regional contrast. Sparse Oslo and Hong Kong listings and historical Shenzhen data provide context only. Site counts do not measure source completeness. Use the city names in the always-visible table to switch views. Run python tools/cities.py after updating urban data to rebuild the compact files with remapped endpoints. The page loads one city bundle and a small shared table. The comparison table uses all supported plugs, independent of the map filters. These are **samples with unequal coverage**. A large distance can indicate missing records. Do not rank national readiness from these samples.
 
 - Singapore uses the LTA snapshot below. Only Singapore has full-dataset road statistics. The other markets use explicit plug filters because equivalent local vehicle trims are unverified. Plug fit does not establish payment or vehicle authorisation.
 - Netherlands uses [NDW DOT-NL](https://docs.ndw.nu/data-uitwisseling/interface-beschrijvingen/dafne-api/dafne_api_consumer_pull/) under [NDW open data terms](https://docs.ndw.nu/algemeen/data-gebruiksvoorwaarden/). Counts use labelled connectors, operational status codes and supported standards. Missing max_electric_power is unknown. Parking exclusions and duplicate keys are in tools/markets.py.
@@ -72,7 +72,7 @@ After rebuilding the station data, run Singapore road metrics from Actions. Revi
 
 ## Deployment and extensions
 
-Use GitHub Pages, Deploy from a branch, main, root. No build service, keys, analytics or geolocation required. Standard online tiles load for the visible area. Opening index.html from disk uses the schematic outline. For larger traffic, provision a suitable map tile provider under its own usage terms.
+Use GitHub Pages, Deploy from a branch, main, root. No build service, keys, analytics or geolocation required. Standard online tiles load for the visible area. Serve the repository over HTTP to load city JSON. For larger traffic, provision a suitable map tile provider under its own usage terms.
 
 For the pinned snapshot, run `node tools/check.cjs`. To regenerate with Python 3, keep the input outside this repository and run `python tools/build_sg.py PATH_TO_BATCH`. Review the source date, access rules, totals and test expectations. Never upload private source records or API credentials.
 

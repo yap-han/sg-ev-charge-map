@@ -1,45 +1,40 @@
 'use strict';
-const markets={
- SG:['Singapore',[103.603,1.214,104.022,1.486],'Singapore','Screened LTA listings. Public access inferred from venue and operator.'],
- NL:['Netherlands',[3.3,50.7,7.3,53.65],'Amsterdam','Dutch public feed · supported plug types and selected operational statuses only.'],
- FR:['France',[-5.3,41.25,9.7,51.2],'Paris','Partial sample · mainland and Corsica in view. The full French registry is more extensive.'],
- NO:['Norway',[4.1,57.7,31.4,71.4],'Oslo','Sparse sample · many records lack confirmed public access. This understates coverage.'],
- MY:['Malaysia',[99.5,.7,119.6,7.5],'Kuala Lumpur','Partial sample · membership-only and unverified sites excluded.'],
- HK:['Hong Kong',[113.8,22.14,114.48,22.57],'Hong Kong','Very sparse sample · many sites lack plug quantities or ratings. Do not infer territory-wide gaps.'],
- US:['United States',[-125,24.2,-66.5,49.6],'New York','Partial sample · initial view shows the contiguous US. Counts include all listed regions. Many power ratings are missing.'],
- CN:['Mainland China',[73,17.5,135,54],'Shenzhen (2022–23)','Sparse public site sample · no connector or power estimates. Coverage depends on explicit public-access tags.']
+const cities={
+ SG:['Singapore','Local baseline','Screened LTA data includes public housing car parks.'],
+ NL:['Amsterdam','Dense charging network','Compare typical spacing with the largest gap in the Dutch public feed.'],
+ US:['New York','River crossings','Explore how bridges and tunnels affect backup drives. Coverage is partial.'],
+ FR:['Paris','Charging speed mix','Compare AC and fast DC coverage. The sample favours fast chargers.'],
+ MY:['Kuala Lumpur','Regional comparison','A nearby urban reference with only 60 sites in this sample.'],
+ NO:['Oslo','Sparse sample','Only 26 qualifying sites. Missing access records can inflate gaps.'],
+ HK:['Hong Kong','Sparse sample','Only 17 qualifying sites. Too few to assess territory-wide access.'],
+ CN:['Shenzhen','Historical sample','Public sites from 2022–23 with newer roads. Connector counts and the coordinate reference are unverified.']
 };
 const ui=id=>document.getElementById(id),params=new URLSearchParams(location.search);
-const code=Object.hasOwn(markets,params.get('market'))?params.get('market'):'SG',urban=params.get('area')==='city';
-const [market,bounds,city,warning]=markets[code];
-for(const [id,[label]] of Object.entries(markets))ui('market').add(new Option(label,id));
+const requested=params.get('city')||params.get('market');
+const code=Object.hasOwn(cities,requested)?requested:'SG';
+const [city,focus,warning]=cities[code];
+for(const [id,[label]] of Object.entries(cities))ui('market').add(new Option(label,id));
 ui('market').value=code;
-ui('area').options[1].textContent=city+' · 15 km radius';
-ui('area').value=urban?'city':'full';
-if(code==='CN')ui('area').options[0].textContent='Mainland sample';
-function navigate(){
- const url=new URL(location.href);
- url.searchParams.set('market',ui('market').value);url.searchParams.set('area',ui('area').value);
+function urlFor(id){
+ const url=new URL(location.pathname,location.origin);
+ url.searchParams.set('city',id);
  url.searchParams.set('layer',document.querySelector('[data-mode][aria-pressed=true]')?.dataset.mode||'heat');
- url.searchParams.set('type',ui('type').value);location.assign(url)
+ if(id!=='CN')url.searchParams.set('type',ui('type').value);
+ return url.href
 }
-ui('market').onchange=ui('area').onchange=navigate;
+ui('market').onchange=()=>location.assign(urlFor(ui('market').value));
 const get=async path=>{const r=await fetch(path);if(!r.ok)throw Error(path);return r.json()};
 async function start(){
  const config=window.atlasConfig;
- const historic=urban&&code==='CN';
- const data=code==='SG'?config.data:await get('data/markets/'+(historic?'Shenzhen':code)+'.json');
- const route=urban?await get('data/urban/'+code+'.json'):null;
- if(route&&route.date!==data.date)throw Error('Snapshot mismatch');
- config.market=code;config.urban=route;config.sites=code==='CN';
- config.name=urban?city+' · 15 km':market;
- if(urban&&!route.stats.all)ui('area').options[1].textContent=city+' · points only';
+ const historic=code==='CN';
+ const data=await get('data/cities/'+code+'.json'),route=data.route;
+ if(route.date!==data.date||route.name!==city)throw Error('Snapshot mismatch');
+ config.market=code;config.urban=route;config.sites=historic;
+ config.name=city;
+ const {x,y}=route,dx=.15/Math.cos(y*Math.PI/180);
+ config.bounds=[x-dx,y-.15,x+dx,y+.15];
+ config.data=data;
  config.layer=['points','both','heat'].includes(params.get('layer'))?params.get('layer'):'heat';
- config.data=data;config.bounds=bounds;
- if(urban){
-   const {x,y}=route,dx=.15/Math.cos(y*Math.PI/180);
-   config.bounds=[x-dx,y-.15,x+dx,y+.15]
- }
  if(code!=='SG'){
    config.offline=null;
    const types=[...new Set(data.points.flatMap(p=>p[3].map(g=>g[0])))].sort();
@@ -60,22 +55,26 @@ async function start(){
  }
  if(config.sites){ui('type').options[0].textContent='All mapped sites';ui('type').disabled=ui('vehicle').disabled=true;ui('countLabel').textContent='Public sites'}
  else if(['ac','50','100'].includes(params.get('type')))ui('type').value=params.get('type');
- ui('scope').textContent=historic?'Historical Shenzhen public sites, Sep 2022–Feb 2023. Separate dataset. Distances use modern roads and approximate pin positions. The coordinate reference is unverified.':warning+(urban?' Both endpoints lie within 15 km of the centre. Road statistics use all listed plugs.':code==='SG'?'':' Select the city area for routed distances.');
+ ui('scope').textContent=focus+' · '+warning;
  if(config.sites)ui('query').placeholder='Search site name or ID';
- document.title=config.name+' · Charge Atlas';
- const script=document.createElement('script');script.src='map.js?v=8';script.onerror=fail;document.body.append(script)
+ document.title=city+' · Charge Atlas';
+ const script=document.createElement('script');script.src='map.js?v=9';script.onerror=fail;document.body.append(script)
 }
-function fail(){ui('scope').textContent='This snapshot could not load. Reload the page or select a different area.'}
+function fail(){ui('scope').textContent='This city sample could not load. Reload or select another city.'}
 start().catch(fail);
-const compare=document.querySelector('.compare');
-compare.ontoggle=async()=>{
- if(!compare.open||ui('comparison').childElementCount)return;
- try{
-   for(const [c,name,n,count,mean,max] of await get('data/urban/summary.json')){
-     const row=ui('comparison').insertRow(),link=document.createElement('a');
-     link.href='?market='+c+'&area=city';link.textContent=c==='CN'?name+' (2022–23)':name;
-     row.insertCell().append(link);
-     for(const v of [n.toLocaleString(),count?.toLocaleString()||'—',mean==null?'—':(mean/1000).toFixed(2)+' km',max==null?'—':(max/1000).toFixed(2)+' km'])row.insertCell().textContent=v;
-   }
- }catch{compare.querySelector('p').textContent='Comparison unavailable. This table requires an online connection.'}
-};
+async function comparison(){
+ const rows=await get('data/urban/summary.json');
+ const body=ui('comparison');
+ for(const [id,[name,focus,note]] of Object.entries(cities)){
+   const [,label,n,count,mean,max]=rows.find(r=>r[0]===id);
+   if(label!==name)throw Error('Mismatched city');
+   const row=body.insertRow(),link=document.createElement('a');
+   if(id===code){row.className='active';link.setAttribute('aria-current','page')}
+   link.href='?city='+id;link.textContent=name;
+   const th=document.createElement('th');th.scope='row';th.append(link);row.append(th);
+   for(const v of [n.toLocaleString('en-SG'),count?.toLocaleString('en-SG')||'—',mean==null?'—':(mean/1000).toFixed(2)+' km',max==null?'—':(max/1000).toFixed(2)+' km'])row.insertCell().textContent=v;
+   const desc=row.insertCell(),strong=document.createElement('strong');
+   strong.textContent=focus;desc.append(strong,' · '+note)
+ }
+}
+comparison().catch(()=>{ui('caution').textContent='City comparison unavailable. Reload to try again.'});
