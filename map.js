@@ -48,16 +48,18 @@ function sample(pt,points,km){
 }
 const xy=([lon,lat])=>[(lon+180)/360,(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2];
 const siteSet=cfg.data.points.map(([lon,lat,name,groups])=>({lon,lat,name,groups,pt:xy([lon,lat])}));
+const pool=cfg.urban?cfg.urban.city.map(i=>siteSet[i]):siteSet;
+const ac=t=>['T1','T2','GBT-AC','NACS-AC'].includes(t);
 function aggregate(index,type){
  const accepted=cfg.models[index][1],list=[];
- for(const p of siteSet){
-   const groups=p.groups.filter(([plug,power])=>accepted.includes(plug)&&(type==='all'||(type==='ac'?plug==='T2':plug!=='T2'&&power>=Number(type))));
+ for(const p of pool){
+   const groups=p.groups.filter(([plug,power])=>accepted.includes(plug)&&(type==='all'||(type==='ac'?ac(plug):!ac(plug)&&power>=Number(type))));
    const n=groups.reduce((a,r)=>a+r[2],0);if(!n)continue;
    list.push({...p,groups,n})
  }
  return list
 }
-let mode='heat',list=[],center,zoom,minimum,w,h,selected=null,frame=0,timer,tiles=new Map(),hasBase=false;
+let mode=cfg.layer||'heat',list=[],center,zoom,minimum,w,h,selected=null,frame=0,timer,tiles=new Map(),hasBase=false;
 const offline=new Image();offline.onload=()=>schedule();if(cfg.offline)offline.src=cfg.offline;
 let routePoints=[], stats;
 const km=m=>(m/1000).toFixed(2)+' km';
@@ -73,22 +75,30 @@ function decodeRoute(s){
 }
 function metrics(){
  const car=+$('vehicle').value,kind=$('type').value, plugs=cfg.models[car][1];
- let total=0,fast=0;
- for(const p of siteSet)for(const [plug,kw,n] of p.groups)if(plugs.includes(plug)){
-   total+=n;if(plug!=='T2'&&kw>=50)fast+=n
+ let total=0,fast=0,unknown=0;
+ for(const p of pool)for(const [plug,kw,n] of p.groups)if(plugs.includes(plug)){
+   total+=n;if(!ac(plug)){if(kw>=50)fast+=n;else if(!kw)unknown+=n}
  }
  $('connectors').textContent=list.reduce((s,p)=>s+p.n,0).toLocaleString('en-SG');
  $('pinCount').textContent='Across '+list.length.toLocaleString('en-SG')+' locations';
  $('penetration').textContent=total?(100*fast/total).toFixed(1)+'%':'—';
  $('fastNote').textContent=fast+' of '+total.toLocaleString('en-SG')+' · DC ≥50 kW, all types';
+ if(unknown){
+   $('penetration').textContent='≥'+(Math.floor(1000*fast/total)/10).toFixed(1)+'%';
+   $('fastNote').textContent=fast.toLocaleString()+' confirmed · '+unknown.toLocaleString()+' DC unrated'
+ }
+ if(cfg.sites){
+   $('penetration').textContent='—';$('fastNote').textContent='Power unavailable';
+   $('connectors').textContent=list.length.toLocaleString();$('pinCount').textContent='Mapped locations only'
+ }
  const road=window.roadMetrics, family=plugs.includes('CHAdeMO')?'all':'standard';
- stats=road?.snapshot===cfg.data.date?road.stats[family+'-'+kind]:null;
+ stats=cfg.urban?(car===0||cfg.market==='SG'?cfg.urban.stats[kind]:null):cfg.market&&cfg.market!=='SG'?null:road?.snapshot===cfg.data.date?road.stats[family+'-'+kind]:null;
  if(stats?.n!==list.length)stats=null;
  $('longest').textContent=stats?km(stats.maximum):'—';
  $('avg').textContent=stats?km(stats.mean):'—';
- $('avgNote').textContent=stats&&stats.n!==stats.reachable?'Across '+stats.reachable+' reachable origins':'To nearest alternative';
+ $('avgNote').textContent=!stats?(cfg.urban?'No matching routes':'City view only'):stats.n!==stats.reachable?stats.reachable+' of '+stats.n+' origins':'To nearest alternative';
  $('worst').disabled=!stats?.line;
- $('seeRoute').textContent=stats?.line?'Show road route ↗':'Nearest alternative';
+ $('seeRoute').textContent=stats?.line?'Show road route ↗':stats?'Nearest alternative':cfg.urban?'No matching routes':'City view only';
 }
 function clearRoute(){
  routePoints=[];$('worst').setAttribute('aria-pressed','false');
@@ -151,6 +161,11 @@ function rect(b){let [x,y]=screen(b.nw),[r,d]=screen(b.se);return [x,y,r-x,d-y]}
 let cache;
 function drawHeat(){
  const scale=world(),km=bandwidth(scale),pad=96;
+ const gain=(cfg.sites?8:1)*Math.max(1,(km/cfg.densityKm)**1.35);
+ for(const el of document.querySelectorAll('[data-level]')){
+    const val=+el.dataset.level,txt=String(Number((val/gain).toPrecision(3)))+(val===125?'+':'');
+    if(el.textContent!==txt)el.textContent=txt
+ }
  const label=$('smoothing'),value=km<1?Math.round(km*1000)+' m':+km.toFixed(2)+' km';
  if(label&&label.textContent!==value+' smoothing')label.textContent=value+' smoothing';
  let offset=cache&&screen(cache.origin);
@@ -162,7 +177,7 @@ function drawHeat(){
    const canvas=document.createElement('canvas');canvas.width=cols;canvas.height=rows;
    const context=canvas.getContext('2d'),im=context.createImageData(cols,rows);
    for(let i=0;i<values.length;i++){
-     if(values[i]>.024)im.data.set(ramp[Math.min(2500,Math.round(20*values[i]))],i*4)
+     if(values[i]*gain>.024)im.data.set(ramp[Math.min(2500,Math.round(20*gain*values[i]))],i*4)
    }
    context.putImageData(im,0,0);
    cache={canvas,scale,step,w,h,points:list,origin:center.slice()};
@@ -177,6 +192,11 @@ function paint(){
  ctx.clearRect(0,0,w,h);
  if(!hasBase&&offline.naturalWidth){let [l,b,r,t]=cfg.offlineBounds;ctx.drawImage(offline,...rect({nw:xy([l,t]),se:xy([r,b])}))}
  if(mode!=='points')drawHeat();
+ if(cfg.urban){
+   const u=cfg.urban,pt=screen(xy([u.x,u.y]));
+   ctx.save();ctx.setLineDash([4,5]);ctx.strokeStyle='rgba(18,60,65,.55)';ctx.lineWidth=1.5;
+   ctx.beginPath();ctx.arc(...pt,kernel(u.y,world(),15),0,Math.PI*2);ctx.stroke();ctx.restore()
+ }
  if(mode!=='heat'){
  const radius=Math.min(6,Math.max(2.1,world()*.000005))*(mode==='both'?.8:1);
  ctx.fillStyle=mode==='both'?'#0e2939':'#006751';ctx.strokeStyle='#ffffff';ctx.lineWidth=.8;
@@ -190,11 +210,11 @@ function show(p){
  clearRoute();
  selected=p;if(!p)return closeInfo();
  $('popup').hidden=false;$('pinName').textContent=p.name||'Estimated connector density';
- $('pinInfo').textContent=p.groups?p.groups.map(([plug,power,n])=>n+' × '+power+' kW '+(plug==='T2'?'Type 2':plug)).join('  ·  '):densityLabel(p.pt);paint()
+ $('pinInfo').textContent=p.groups?cfg.sites?'Public site · connector details unavailable':p.groups.map(([plug,power,n])=>n+' × '+(power?power+' kW ':'unrated ')+plug).join('  ·  '):densityLabel(p.pt);paint()
 }
 function densityLabel(pt){
  const km=bandwidth(world()),v=sample(pt,list,km);
- return (v>0&&v<.1?'<0.1':v.toFixed(1))+' connectors/km² · '+km+' km smoothing'
+ return (v>0&&v<.1?'<0.1':v.toFixed(1))+(cfg.sites?' sites/km² · ':' connectors/km² · ')+km+' km smoothing'
 }
 function pick(x,y){
  let winner=null,dist=13;
@@ -210,12 +230,12 @@ function refresh(){
  function item(color,name,dot=false){const span=document.createElement('span'),icon=document.createElement('i');icon.style.background=color;if(dot)icon.className='pin';span.append(icon,document.createTextNode(name));key.append(span)}
  if(mode!=='heat')item(mode==='both'?'#0e2939':'#006751','Charging location',true);
  if(mode!=='points'){
-   key.append('Estimated connectors/km²');
+   key.append(cfg.sites?'Estimated sites/km²':'Estimated connectors/km²');
    const scale=document.createElement('div'),note=document.createElement('span');
    scale.className='densityScale';
    scale.style.background='linear-gradient(to right,'+stops.map(([,r,g,b,a])=>'rgba('+[r,g,b,Math.max(.12,a/255)].join(',')+')').join(',')+')';
    for(const [n] of stops){
-     const tick=document.createElement('span');tick.textContent=n===125?'125+':n;scale.append(tick)
+     const tick=document.createElement('span');tick.textContent=n===125?'125+':n;tick.dataset.level=n;scale.append(tick)
    }
    note.id='smoothing';key.append(scale,note);schedule()
  }
@@ -250,7 +270,7 @@ $('query').oninput=()=>{
 $('query').onkeydown=e=>{if(e.key==='Escape')$('results').hidden=true;if(e.key==='Enter'&&!$('results').hidden)$('results').querySelector('button')?.click()};
 $('place').textContent=cfg.name;document.querySelector('h1').textContent='Public EV charging in '+cfg.name;
 $('date').textContent=new Date(cfg.data.date.slice(0,10)+'T00:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
-const link=document.createElement('a');link.href=cfg.sourceURL;link.textContent=cfg.source;$('source').append(link,' · accessed '+$('date').textContent);
+const link=document.createElement('a');link.href=cfg.sourceURL;link.textContent=cfg.source;$('source').append(link,' · snapshot '+$('date').textContent);
 cfg.models.forEach(([label],i)=>$('vehicle').add(new Option(label,i)));
 $('vehicle').onchange=$('type').onchange=refresh;
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;refresh()});

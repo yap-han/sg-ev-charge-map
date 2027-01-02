@@ -1,6 +1,21 @@
-# Charge Atlas · Singapore
+# Charge Atlas · Public EV charging
 
 An interactive map of public EV charging locations and connector density. Search by site name or postal code. Switch between points, a smooth heatmap and their overlay. The map is a dated study of infrastructure, not a live charging or navigation service.
+
+## International data
+
+Select a market, then the full dataset or a 15 km city sample. The comparison table uses all supported plugs, independent of the map filters. These are **samples with unequal coverage**. A large distance can indicate missing records. Do not rank national readiness from these samples.
+
+- Singapore uses the LTA snapshot below. Only Singapore has full-dataset road statistics. The other markets use explicit plug filters because equivalent local vehicle trims are unverified. Plug fit does not establish payment or vehicle authorisation.
+- Netherlands uses [NDW DOT-NL](https://docs.ndw.nu/data-uitwisseling/interface-beschrijvingen/dafne-api/dafne_api_consumer_pull/) under [NDW open data terms](https://docs.ndw.nu/algemeen/data-gebruiksvoorwaarden/). Counts use labelled connectors, operational status codes and supported standards. Missing max_electric_power is unknown. Parking exclusions and duplicate keys are in tools/markets.py.
+- France, Norway, Malaysia, Hong Kong and the US use a filtered [Open Charge Map export](https://github.com/openchargemap/ocm-export/tree/f6fc24a285f48a3e21c922d0bc836c59d37c3a8d), 27 December 2026. Credits to Open Charge Map contributors and NOBIL by Enova under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [data.gouv.fr under Open Licence](https://www.etalab.gouv.fr/wp-content/uploads/2014/05/Licence_Ouverte.pdf) and AFDC data provided by NREL for the US DOE. See [provider terms](https://github.com/openchargemap/ocm-export/blob/main/data/referencedata.json). This project groups coordinates and applies filters. It uses only provider IDs 1, 2, 19 and 28, operational locations marked public or pay-at-location, supported plugs with positive reported quantities, and excludes Tesla-only operator ID 23. Membership and unknown access are omitted. Some listings may overlap or be stale. Norway and Hong Kong in particular have low retention. These are not national registries. Unrated DC plugs count toward the denominator. The ≥ symbol indicates a lower bound.
+- Mainland China uses a separate [OpenStreetMap](https://www.openstreetmap.org/copyright) derivative from [Geofabrik](https://download.geofabrik.de/asia/china.html), available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Publicly tagged station nodes and ways only, with Hong Kong and Macau extracts excluded. One weight per location. No estimated connectors, plug types or power. Do not compare site intensity with connector intensity. Road data © OpenStreetMap contributors, ODbL.
+
+### Urban distance method
+
+tools/urban.py defines study centres. Each sample includes only pins within 15 km of the centre. Both endpoints must be in that circle. Roads may leave it. Boundary exclusions can increase gaps. Distinct coordinates can share an entrance. Regional OSRM extracts omit some roads across borders. Exclude origins and destinations snapped over 150 m away. A spatial index orders candidates using snapped road locations, then OSRM returns car distances. The mean and maximum include only reachable origins. The table shows the number included. These are backup drives, not resident access estimates. City figures cannot be substituted for national figures.
+
+For a refresh, build snapshots, route the same data and verify dates and IDs. The workflow run IDs in the release workflows point to temporary GitHub artifacts. Update them for fresh runs. Published JSON is self-contained. Run python tools/verify_markets.py and node tools/check.cjs before publishing. Only the final publishing job writes generated market and route JSON.
 
 ## Singapore snapshot
 
@@ -30,7 +45,7 @@ The source provides neither a definitive public-access field nor operating hours
 
 One marker represents one exact coordinate pair. Each distinct evCpId contributes one unit of weight. The heatmap estimates connectors per square kilometre using a Gaussian kernel centred on each location. Tap the heatmap to sample the density. Use Points or Both to inspect individual sites.
 
-The standard deviation is 320 m at city scale. This blends nearby sites while preserving neighbourhood variation. Contributions are truncated at four standard deviations per axis. The renderer adjusts for Web Mercator scale at each latitude and caches a padded viewport during pans. At country scale the width doubles in steps to maintain at least 1.5 screen pixels at the equator. The legend shows the active width. Colours follow the same stops across filters and markets, with red at 125 or more. The gradient uses a nonlinear scale to keep sparse areas visible.
+The standard deviation is 320 m at city scale. This blends nearby sites while preserving neighbourhood variation. Contributions are truncated at four standard deviations per axis. The renderer adjusts for Web Mercator scale at each latitude and caches a padded viewport during pans. At country scale the width doubles in steps to maintain at least 1.5 screen pixels at the equator. The legend shows the active width. At 320 m smoothing, connector colours follow the same stops across filters and markets with red at 125 or more. Wider views adjust the displayed stops to keep lower densities legible. Compare matching widths and units only. The gradient uses a nonlinear scale to keep sparse areas visible.
 
 Compare areas at the same smoothing width. Colour can extend over water or across barriers. It represents nearby infrastructure density and does not establish road access or availability. Road metrics use the underlying locations independently.
 
