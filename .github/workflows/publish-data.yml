@@ -1,0 +1,102 @@
+name: Validate and publish public map data
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-data.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Wait for Oslo artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in {1..36};do
+            if [ "$(gh run view 53268632183 --json status --jq .status)" = completed ];then break;fi
+            sleep 20
+          done
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 53268403439
+          github-token: ${{ github.token }}
+          pattern: stations-*
+          merge-multiple: true
+          path: data/markets
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 53268632183
+          github-token: ${{ github.token }}
+          pattern: route-*
+          merge-multiple: true
+          path: data/urban
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 53268742813
+          github-token: ${{ github.token }}
+          pattern: route-*
+          merge-multiple: true
+          path: data/urban
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 53269381664
+          github-token: ${{ github.token }}
+          pattern: route-CN
+          merge-multiple: true
+          path: data/urban
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 53269381664
+          github-token: ${{ github.token }}
+          pattern: shenzhen-stations
+          merge-multiple: true
+          path: data/staging
+      - run: |
+          cp data/staging/CN.json data/markets/Shenzhen.json
+          python3 - <<'PY'
+          import json,pathlib
+          path=pathlib.Path('data/markets/CN.json')
+          db=json.loads(path.read_text())
+          for p in db['points']:
+              assert p[3][0][0]=='Site'
+              p[3]=[['Site',0,1]]
+          path.write_text(json.dumps(db,ensure_ascii=False,separators=(',',':')))
+          PY
+          python3 tools/verify_markets.py
+          node tools/check.cjs
+          cp tools/atlas.html index.html
+          pip install -q playwright
+          python3 tools/browser_check.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified
+          path: |
+            data/markets/*.json
+            data/urban/*.json
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified
+          path: data
+      - name: Commit only generated public JSON
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- data/markets/*.json data/urban/*.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Publish validated public market snapshots and urban OSRM results"
+          git push origin HEAD:main
