@@ -1,0 +1,34 @@
+name: Review annual Paris car registrations
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/paris.yml']
+permissions:
+  contents: read
+jobs:
+  sources:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          pip install -q requests
+          python3 - <<'PY'
+          import requests,concurrent.futures,csv,collections
+          def fr():
+              url='https://data.statistiques.developpement-durable.gouv.fr/dido/api/v1/datafiles/47354cb5-a501-446c-a4f7-1840d6e92f05/csv'
+              r=requests.get(url,stream=True,timeout=90)
+              r.raise_for_status()
+              lines=(line.decode('utf-8-sig') for line in r.iter_lines(chunk_size=65536))
+              first=next(lines)
+              print('RESULT columns',first)
+              c=collections.Counter()
+              for row in csv.reader(lines,delimiter=';' if ';' in first else ','):
+                  if '2025' in row and any(k in row for k in ['75056','75101','75102','75103','75104','75105','75106','75107','75108','75109','75110','75111','75112','75113','75114','75115','75116','75117','75118','75119','75120','75']):
+                      if len(c)<3:print('RESULT sample',row)
+                      for k,v in enumerate(row):c[k,v]+=1
+                      try:
+                          for k,v in enumerate(row[:-1]):c['weighted'+str(k),v]+=float(row[-1].replace(',','.'))
+                      except:pass
+              for k in range(18):
+                  a=[(v,n) for (i,v),n in c.items() if i=='weighted'+str(k)]
+                  if a:print('RESULT Paris',k,sorted(a,key=lambda t:-t[1])[:10])
+          fr()
